@@ -1,37 +1,26 @@
 from typing import Generator
 
-from transpire import helm
+import requests
+import yaml
+
 from transpire.utils import get_versions
 
 name = "rabbitmq"
 
+TOPOLOGY_OPERATOR_VERSION = "v1.15.0"
+
 
 def objects() -> Generator[dict, None, None]:
-    # <https://github.com/bitnami/charts/tree/main/bitnami/rabbitmq-cluster-operator>
-    values = {
-        "clusterOperator": {
-            "metrics": {
-                "enabled": True,
-                "serviceMonitor": {
-                    "enabled": True,
-                },
-            },
-        },
-        "msgTopologyOperator": {
-            "metrics": {
-                "enabled": True,
-                "serviceMonitor": {
-                    "enabled": True,
-                },
-            },
-        },
-        "useCertManager": True,
-    }
-    yield from helm.build_chart_from_versions(
-        name=name,
-        versions=get_versions(__file__),
-        values=values,
-    )
+    versions = get_versions(__file__)
+    cluster_operator_version = versions[name]["version"]
+
+    # <https://github.com/rabbitmq/cluster-operator>
+    cluster_operator_url = f"https://github.com/rabbitmq/cluster-operator/releases/download/{cluster_operator_version}/cluster-operator.yml"
+    yield from yaml.safe_load_all(requests.get(cluster_operator_url).text)
+
+    # <https://github.com/rabbitmq/messaging-topology-operator>
+    topology_operator_url = f"https://github.com/rabbitmq/messaging-topology-operator/releases/download/{TOPOLOGY_OPERATOR_VERSION}/messaging-topology-operator-with-certmanager.yaml"
+    yield from yaml.safe_load_all(requests.get(topology_operator_url).text)
 
     # <https://www.rabbitmq.com/kubernetes/operator/using-operator.html>
     yield {
